@@ -1,8 +1,11 @@
+---
+title: "Question 1"
+---
+
 # Consider Designs 
 
-```{problem_description}
 Determine the direction of bias in estimating the ATE for each of the following situations when we randomize at the individual level.  Do we over-estimate, or underestimate? Briefly but clearly explain your reasoning.
-```
+
 
 ## Game night!
 Suppose that you're advertising a board-game or online game to try and increase sales. You decide to individually randomly-assign into treatment and control. After you randomize, you learn that some treatment-group members are friends with control-group members IRL. 
@@ -11,7 +14,22 @@ Suppose that you're advertising a board-game or online game to try and increase 
 - What is the causal quantity that you have **in fact** estimated? 
 - Is there any relationship between the two? Do you think that what you have estimated will be higher, lower, or about the same effect as the causal quantity that you would have liked to estimate?
 
-**Answer:** ...
+**Answer:** 
+
+**What is the causal quantity that you would have *liked* to estimate?** 
+
+We want to measure the difference in means between the average conversion rate of treatment and control groups. The experiment is set up to measure effects at an individual level if someone signs up for the game or does not sign up.
+
+**What is the causal quantity that you have *in fact* estimated?**
+
+We have measured a contaminated estimate of the ATE. There is spillover between the treatment and control groups due to the friendship linkage. The outcomes of the friend groups will be correlated, so there is spillover effect of the treatment group into the control group and some spillover effect of the control group into the treatment group. However, we don't know how much spillover has affected the results of either group, so the estimate is biased.
+
+**Is there any relationship between the two? Do you think that what you have estimated will be higher, lower, or about the same effect as the causal quantity that you would have liked to estimate?**
+
+In ideal conditions with no spillover, if we would have seen zero treatment effect then the spillover won't have changed much because treatment and control were never different.
+
+If the treatment has a strong effect (positive or negative), and that effect spills over into the control group then our estimate will be biased toward zero. The control group will also have some treatment effect in the same direction as treatment, so the difference between the groups is smaller, and it underestimates the ATE.
+
 
 ## Bonus time!
 As we're writing this question, end-of-year bonuses are being given out in people's companies. (This is not a concept we your instructors have in the program -- each day with your smiling faces is reward enough -- and who needs money anyways?) 
@@ -22,4 +40,25 @@ Suppose that you're interested in knowing whether this is a good idea from the p
 - What is the causal quantity that you have **in fact** estimated? 
 - Is there any relationship between the two? Do you think that what you have estimated will be higher, lower, or about the same effect as the causal quantity that you would have liked to estimate?
 
-**Answer:** ...
+**Answer:** 
+
+**What is the causal quantity that you would have *liked* to estimate?** 
+
+We would like to measure the ATE on employees' future productivity after giving them a bonus. We want to measure the causal effect of the size of bonus and the level of productivity in the future compared to a pre-bonus baseline.
+
+**What is the causal quantity that you have *in fact* estimated?**
+
+There will likely be spillover between the employees who talk to each other about the size of bonus they received. Employees who learn about their colleagues bonus size may also change their productivity in the measurement period of interest. Instead of measuring how individual bonuses change the productivity of individual workers, we are seeing the effect that giving varying bonuses has on overall productivity.  If we still try to measure this as if spillover does not exist, we have measured a biased estimator of the ATE that does not factor in the secondary effect of knowing how each worker's bonus compares to their peers.
+
+**Is there any relationship between the two? Do you think that what you have estimated will be higher, lower, or about the same effect as the causal quantity that you would have liked to estimate?**
+
+In a baseline without spillover we would hope to see a positive correlation between future productivity and bonus size. However, let us examine the spillover effects.
+
+First, look at the perspective of a worker in the control group who received no bonus or a worker in the treatment group who receives a low bonus. When they hear that their colleagues received a bigger bonus, this will have some spillover effect on their future productivity. The spillover effect depends on what that person believes to be true about the world.
+
+If they think their colleague was overpaid then they may reduce their future productivity because they don't see the benefits of working hard. The spillover effect could be negative because they would reduce their productivity as a result of their colleague's treatment.
+
+It could be that they recognize that their colleague deserves the bigger bonus and are being rewarded appropriately for the higher productivity. There still may be spillover effect that biases the estimate toward zero as they increase productivity to work for a bigger bonus in the future.
+
+If we are in an experiment where the bonus size is randomized to be uncorrelated with productivity before treatment, then we would likely see a **negative spillover effect** on productivity. If bonus is uncorrelated with actual productivity, then giving bonuses randomly likely will not have the intended result of increasing future productivity. This could result in measuring an **overestimate** of the ATE as productivity of the control and low bonus recipients goes down, but the treatment effect of the high bonus is positive as expected.
+

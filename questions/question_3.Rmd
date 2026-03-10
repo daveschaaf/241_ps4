@@ -1,8 +1,24 @@
+---
+title: "Question 3"
+---
 # Fun with the placebo
 
-```{problem_description}
-The table below summarizes the data from a political science experiment on voting behavior. Subjects were randomized into three groups: a baseline control group (not contacted by canvassers), a treatment group (canvassers attempted to deliver an encouragement to vote), and a placebo group (canvassers attempted to deliver a message unrelated to voting or politics).
+```{r load packages3, warning=FALSE, message = FALSE}
+library(data.table)
+
+library(sandwich)
+library(lmtest)
+
+library(stargazer)
+library(ggplot2)
+library(magrittr)
+
+library(knitr)
+inline_reference <- "r inline_reference"
 ```
+
+The table below summarizes the data from a political science experiment on voting behavior. Subjects were randomized into three groups: a baseline control group (not contacted by canvassers), a treatment group (canvassers attempted to deliver an encouragement to vote), and a placebo group (canvassers attempted to deliver a message unrelated to voting or politics).
+
 
 ```{r, echo=FALSE}
 summary_table <- data.table(
@@ -18,81 +34,232 @@ kable(summary_table)
 ## Make data
 Construct a data set that would reproduce the table. (Too frequently we receive data that has been summarized up to a level that is not useful for our analysis. Here, we're asking you to "un-summarize" the data to conduct the rest of the analysis for this question.)
 
-```{r construct placebo data, include=TRUE}
-d <- data.table('fill this in')
+```{r construct placebo data, include=TRUE, results='asis'}
+
+create_data <- function (k, assignment, treated, voted) {
+  k <- round(k)
+  last = nrow(d)+1
+  new_rows <- data.table(
+    assignment = rep(assignment,k),
+    treated = rep(treated,k),
+    voted = rep(voted,k)
+  )
+  
+  d <<- rbindlist(list(d, new_rows))
+}
+
+d <- data.table(assignment=integer(), treated=integer(), voted=integer())
+
+create_data(2463*(1-.3008), assignment="baseline", treated=0, voted=0)
+create_data(2463*.3008, assignment="baseline", treated=0, voted=1)
+create_data(512*(1-.389), assignment="treatment", treated=1, voted=0)
+create_data(512*.389, assignment="treatment", treated=1, voted=1)
+create_data(1898*(1-.316), assignment="treatment", treated=0, voted=0)
+create_data(1898*.316, assignment="treatment", treated=0, voted=1)
+create_data(476*(1-.3002), assignment="placebo", treated=1, voted=0)
+create_data(476*.3002, assignment="placebo", treated=1, voted=1)
+create_data(2108*(1-.3145), assignment="placebo", treated=0, voted=0)
+create_data(2108*.3145, assignment="placebo", treated=0, voted=1)
+
+constructed_summary <- d[, .(
+  mean_voted   = round(mean(voted),4),
+  count        = .N
+), by = .(assignment, treated)]
+
+kable(constructed_summary,format = "markdown")
 ```
+
+
+
+
 
 ## Estimate the compliance rate using the treatment group
-Estimate the proportion of compliers by using the data on the treatment group.  Provide a short narrative using inline R code, such as `r inline_reference`.  
+Estimate the proportion of compliers by using the data on the treatment group.  Provide a short narrative using inline R code, such as `r inline_reference`.
 
 ```{r treatment group compliance rate, include=TRUE}
-compliance_rate_t <- 'fill this in'
+treatment_group <- d[d[,assignment=='treatment']]
+
+treatment_group_summary <- treatment_group[,.(.N),by=treated]
+
+compliers <- treatment_group_summary[1,2]
+treatment_group_n <- treatment_group_summary[,.(sum(N))]
+
+compliance_rate_t <- compliers / treatment_group_n
+compliance_rate_t
 ```
 
-**Answer:** ...
+**Answer:** 
+
+Out of `r treatment_group_n` subjects in the treatment group, `r compliers` were contacted during canvassing. The compliance rate for the treatment group is `r sprintf("%.1f%%", compliance_rate_t*100)`
 
 ## Estimate the compliance rate using the control group
 C. Estimate the proportion of compliers by using the data on the placebo group.  Provide a short narrative using inline R code.
 
 ```{r placebo group compliance rate, include=TRUE}
-compliance_rate_p <- 'fill this in'
+placebo_group <- d[d[,assignment=='placebo']]
+placebo_group_summary <- placebo_group[,.(.N),by=treated]
+
+compliers_p <- placebo_group_summary[1,2]
+placebo_group_n <- placebo_group_summary[,.(sum(N))]
+
+compliance_rate_p <- compliers_p / placebo_group_n
+compliance_rate_p
 ```
 
-**Answer:** ...
+**Answer:** 
+
+Out of `r placebo_group_n` subjects in the placebo group, `r compliers_p` were contacted during canvassing. The compliance rate for the placebo group is `r sprintf("%.1f%%", compliance_rate_p*100)`
 
 ## Compare these compliance rates
 Are the two compliance rates statistically significantly different from each other? Provide *a test* -- this means that you cannot simply "look at" or "eyeball" the coefficients and infer some conclusion -- and a description about why you chose that particular test, and why you chose that particular set of data. 
 
 ```{r proportions difference, include=TRUE}
-proportions_difference_test <- 'fill this in'
+proportions_difference_test <- t.test(placebo_group[,'treated'], treatment_group[,'treated'])
+
+proportions_difference_test$p.value
 ```
 
-**Answer:** ...
+**Answer:** 
+
+I used a Welch's t-test to compare the compliance rate of the treatment and placebo groups because this tells us if the difference in means among 2 groups is statistically significant. The difference in means between the compliance rate of placebo and treatment groups is statistically significant at the p  = `r round(proportions_difference_test$p.value ,3)` level.
 
 ## Evaluate assumptions
 What critical assumption does this comparison of the two groups' compliance rates test? Given what you learn from the test, how do you suggest moving forward with the analysis for this problem? 
 
-**Answer:** ...
 
-## Compliers average treatement effect... of the placebo?
+```{r weighted compliance, include=TRUE}
+weighted_compliance_rate <- (compliers_p + compliers) / (placebo_group_n + treatment_group_n)
+
+control_group <- d[d[,assignment=='baseline']]
+control_voted <- control_group[,sum(voted)]
+control_n <- nrow(control_group)
+
+control_compliers <- round(weighted_compliance_rate*control_n)
+compliance_rate_c <- weighted_compliance_rate
+```
+**Answer:**
+
+We assume that the compliance rate among treatment, placebo, and control would be the same. Since we cannot know the compliance rate in the control group that is never treated, we measure the compliance rate in the placebo group instead and compare that to the compliance rate of the treatment group. The statistically significant difference in means tells us that there exists some correlation between the compliance rate and the group to which each household was assigned. That could be from the assignment procedure, the students who did the canvassing, the content of the placebo treatment, the time of day, or something else.
+
+We do not know for sure the source of the difference between treatment and placebo groups. One approach would be to use the higher compliance rate as the $ITT_D$ to calculate the CACE because that would produce a more conservative estimate of the CACE. However, this ignores a significant amount of the information we learned about compliance during the experiment, and it intentionally underestimates the CACE. Using the lower compliance rate only has the same flaws except it would overestimate the CACE.
+
+The other alternative would be to calculate the weighted average compliance rate between both treatment and placebo groups. This considers the compliance rate among all `r placebo_group_n + treatment_group_n` subjects in both treatment and placebo. This estimates the compliance rate among the control group to be `r sprintf("%.1f%%", weighted_compliance_rate*100)`, which means `r control_compliers` of `r control_n` would have complied with the treatment. This is the number I would use for calculating CACE because it incorporates all the information we have about compliers.
+
+## Compliers average treatment effect... of the placebo?
 Estimate the CACE of receiving the placebo. Is the estimate consistent with the assumption that the placebo has no effect on turnout?
 
 ```{r cace of placebo, include=TRUE}
-cace_estimate <- 'fill this in'
+placebo_voted <- placebo_group[,sum(voted)]
+
+itt_p <- (placebo_voted/placebo_group_n) - (control_voted/control_n)
+itt_p
+
+itt_d_p <- (compliers_p+control_compliers) / (placebo_group_n+control_n)
+itt_d_p
+
+cace_estimate <- itt_p / itt_d_p
+cace_estimate
 ```
 
-**Answer:** ...
+**Answer:** 
+
+The placebo group has an estimated ITT of `r round(itt_p,3)`. To calculate the CACE we use the weighted average compliance rate among placebo and control using the estimated compliance rate for control calculated in the previous step (`r  sprintf("%.1f%%", weighted_compliance_rate*100)`). The placebo CACE is `r round(cace_estimate,3)`. The placebo group is `r sprintf("%.1f%%", cace_estimate*100)` more likely to vote than the control group, which is **not** consistent with the assumption that placebo has no effect on voting behavior.
 
 ## Diference in means estimator
-Using a difference in means (i.e. not a linear model), compute the ITT using the appropriate groups' data. Then, divide this ITT by the appropriate compliance rate to produce an estiamte the CACE.  Provide a short narrative using inline R code.    
+Using a difference in means (i.e. not a linear model), compute the ITT using the appropriate groups' data. Then, divide this ITT by the appropriate compliance rate to produce an estimate of the CACE.  Provide a short narrative using inline R code.    
 
 ```{r cace through means, include=TRUE}
-itt        <- 'fill this in'
-cace_means <- 'fill this in'  
+treatment_voted <-treatment_group[,sum(voted)]
+itt <- treatment_voted/treatment_group_n - (control_voted/control_n)
+itt
+
+itt_d_t <- (compliers+control_compliers) / (treatment_group_n+control_n)
+itt_d_t
+
+cace_means <- itt / itt_d_t
+cace_means
 ```
 
-**Answer:** ...
+**Answer:** 
+
+We calculate the ITT as the difference in means between the voting rate of the `r treatment_group_n` subjects of the treatment group and `r control_n` subjects of the control group to be `r sprintf("%.1f%%", itt*100)`. The ITT is divided by the weighted average compliance rate among treatment and control groups (using the assumed compliance of control) to calculate CACE to be `r sprintf("%.1f%%", cace_means*100)` among the treatment group.
 
 ## Linear model estimator
 Use two separate linear models to estimate the CACE of receiving the treatment by first estimating the ITT and then dividing by $ITT_{D}$. Use the `coef()` extractor and in line code evaluation to write a descriptive statement about what you learn after your code. 
 
 ```{r itt / d, include=TRUE}
-itt_model   <- 'fill this in'
-itt_d_model <- 'fill this in'
+itt_model <- lm(voted ~ assignment, data=d)
+itt_model_output <- coeftest(itt_model, vcov. = vcovHC(itt_model))
+itt_model_output
+
+itt_d_model <- lm(treated ~ assignment, data=d)
+coeftest(itt_d_model, vcov. = vcovHC(itt_d_model))
+
+lm_itt_p <- coef(itt_model)['assignmentplacebo']
+lm_itt_t <- coef(itt_model)['assignmenttreatment']
+
+lm_itt_d_p <- coef(itt_d_model)['assignmentplacebo']
+lm_itt_d_t <- coef(itt_d_model)['assignmenttreatment']
+
+
+lm_cace_p <- lm_itt_p / lm_itt_d_p
+lm_cace_t <- lm_itt_t / lm_itt_d_t
+
 ```
 
-**Answer:** ...
+**Answer:** 
+
+I estimate the $ITT$ and $ITT_D$ for the placebo and treatment groups using regression. For the placebo group, this method finds that $ITT_{P}$ = `r round(lm_itt_p,3)` and $ITT_{DP}$ = `r round(lm_itt_d_p,3)`, resulting in placebo CACE  = `r round(lm_cace_p,4)`. For the treatment group, this method finds that $ITT_{T}$ = `r round(lm_itt_t,3)` and $ITT_{DT}$ = `r round(lm_itt_d_t,3)`, resulting in treatment CACE  = `r round(lm_cace_t,4)`.
+
+This methodology assumes that the compliance rate is the same for treatment, control, and placebo, which we already know to be false. These calculations differ slightly from the previous calculations of CACE because this makes no adjustment to the respective $ITT_D$ for the statistically significant difference in compliance rates.
+
 
 ## Data subset estimator
-When a design uses a placebo group, one additional way to estiamte the CACE is possible -- subset to include only compliers in the treatment and placebo groups, and then estimate a linear model. Produce that estimate here. Provide a short narrative using inline R code.  
+When a design uses a placebo group, one additional way to estimate the CACE is possible -- subset to include only compliers in the treatment and placebo groups, and then estimate a linear model. Produce that estimate here. Provide a short narrative using inline R code.  
 
 ```{r cace subset, include=TRUE} 
-cace_subset_model <- 'fill this in'
+d_t_p <- d[d[,assignment=='treatment' | assignment=='placebo']]
+
+cace_subset_model <- lm(voted ~ assignment, data=d_t_p)
+subset_itt_output <- coeftest(cace_subset_model, vcov. =  vcovHC(cace_subset_model))
+subset_itt_output
+
+cace_subset_model_itt_d <- lm(treated ~ assignment, data=d_t_p)
+coeftest(cace_subset_model_itt_d, vcov. =  vcovHC(cace_subset_model_itt_d))
+
+subset_itt <- coef(cace_subset_model)['assignmenttreatment']
+subset_itt_d <- coef(cace_subset_model_itt_d)[1] + coef(cace_subset_model_itt_d)['assignmenttreatment']
+subset_cace <- subset_itt/subset_itt_d
+
 ```
 
-**Answer:** ...
+**Answer:** 
+
+This analysis looks only at the subjects in treatment and placebo groups, dropping control. We estimate a linear model for the $ITT$  and $ITT_D$ to calculate the CACE. The $ITT$ of treatment compared to placebo is `r round(subset_itt, 4)`. The $ITT_D$ of treatment is `r round(subset_itt_d,3)`. Therefore the CACE is `r round(subset_cace,3)`.
+
+
 
 ## Evaluate estimators
 In large samples (i.e. "in expectation") when the design is carried out correctly, we have the expectation that the results from 7, 8, and 9 should be the same. Are they? If so, does this give you confidence that these methods are working well. If not, what explains why these estimators are producing different estimates? 
 
-**Answer:** ...
+```{r evaluation}
+placebo_coef_p <- itt_model_output['assignmentplacebo','Pr(>|t|)']
+treatment_subset_coef <- subset_itt_output['assignmenttreatment','Estimate']
+treatment_subset_coef_p <- subset_itt_output['assignmenttreatment','Pr(>|t|)']
+
+```
+
+**Answer:** 
+
+The data violates 2 of the assumptions we make for this framework: 1) The compliance rate is the same for all groups - treatment, placebo, and control, 2) the placebo has no effect on the outcome of interest.
+
+1) The difference in means and linear model produce the same ITT, but we adjusted the $ITT_D$ in the difference in means calculation, which produces a slightly higher CACE compared to the linear model, which makes no such adjustment. We conducted a t-test on the hypothesis that the compliance rate is the same between treatment and placebo groups. The difference in means is statistically significant (p = `r round(proportions_difference_test$p.value,3)`). When we compare the CACE of treatment and the CACE of placebo, we effectively use different assumptions about the compliance rate of the baseline group unless we make an adjustment for these differing compliance rates.
+
+2) If the placebo had no effect on the voting rate then we would expect the CACE of the subset analysis to be the same as the other 2 methods. Instead we calculated the CACE of placebo to be `r round(cace_estimate,3)`. Although the placebo ITT is not statistically significant (p = `r round(placebo_coef_p,3)`), the non-zero placebo effect absorbs some of the causal effect when we compare placebo and treatment directly. We can confirm this by subtracting the placebo CACE from the CACE of the difference in means: `r round(cace_means, 3)` - `r round(cace_estimate,3)` = `r round(cace_means - cace_estimate,3)`, which is very similar to the CACE calculated from the subset analysis (`r round(subset_cace, 3)`). As a result, the treatment coefficient in the subset model is no longer significant (p = `r round(treatment_subset_coef_p,3)`).
+
+
+| Method | ITT | ITT_D | CACE |
+|---|---|---|---|
+| Difference in means | `r round(itt, 4)` | `r round(itt_d_t, 4)` | `r round(cace_means, 4)` |
+| Linear model | `r round(lm_itt_t, 4)` | `r round(lm_itt_d_t, 4)` | `r round(lm_cace_t, 4)` |
+| Subset (treatment vs. placebo) | `r round(subset_itt, 4)` | `r round(subset_itt_d, 4)` | `r round(subset_cace, 4)` |
